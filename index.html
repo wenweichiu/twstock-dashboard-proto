@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>台股/ETF 資料整理儀表板（原型）</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="disclaimer-bar">僅供資料整理與紀錄，非投資建議</div>
+
+<header>
+  <div class="header-top">
+    <h1 class="brand-title">台股 / ETF 資料整理儀表板（原型）</h1>
+    <div class="mode-switch" role="group" aria-label="資料模式切換">
+      <span>目前檢視：</span>
+      <button id="modeRealBtn" type="button" onclick="setMode('real')">真實紀錄</button>
+      <button id="modeDemoBtn" type="button" onclick="setMode('demo')">範例資料</button>
+    </div>
+  </div>
+  <nav class="tabs" id="mainTabs">
+    <button class="active" data-tab="overview">1. 總覽儀表板</button>
+    <button data-tab="dividends">2. 配息追蹤</button>
+    <button data-tab="calendar">3. 事件行事曆</button>
+    <button data-tab="alerts">4. 自訂提醒中心</button>
+    <button data-tab="rebalance">5. 再平衡試算</button>
+    <button data-tab="valuation">6. 估值河流圖</button>
+    <button data-tab="notes">7. 自選分組與筆記</button>
+    <button data-tab="export">8. 報表匯出</button>
+  </nav>
+</header>
+
+<main>
+  <section id="tab-overview" class="tab-panel active">
+    <div id="overviewBanner"></div>
+    <div class="kpi-grid" id="overviewKpis"></div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>資產配置長條圖（依標的）</h2>
+        <div id="chartByTicker"></div>
+      </div>
+      <div class="card">
+        <h2>資產配置長條圖（依產業）</h2>
+        <div id="chartBySector"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>最大持股占比（事實陳述）</h2>
+      <div id="largestHoldingInfo"></div>
+    </div>
+    <div class="card" id="realHoldingEditorCard">
+      <h2>持股與現金維護 <span class="badge badge-real">真實紀錄</span></h2>
+      <form id="holdingForm" class="form-grid" onsubmit="saveHolding(event)">
+        <label class="field">代號<input id="hTicker" required placeholder="例如 DEMO1"></label>
+        <label class="field">名稱<input id="hName" required placeholder="標的名稱"></label>
+        <label class="field">產業<input id="hSector" placeholder="例如 ETF / 半導體"></label>
+        <label class="field">股數<input id="hShares" type="number" step="1" min="0" required></label>
+        <label class="field">目前單價<input id="hPrice" type="number" step="0.01" min="0" required></label>
+        <button class="btn" type="submit">新增 / 更新持股</button>
+      </form>
+      <div class="toolbar" style="margin-top:12px;">
+        <label class="field" style="flex-direction:row;align-items:center;gap:8px;">
+          現金餘額（元）
+          <input id="cashInput" type="number" step="1" min="0" style="width:150px;">
+        </label>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="saveCash()">更新現金</button>
+      </div>
+      <div class="table-wrap" id="holdingListWrap"></div>
+    </div>
+  </section>
+
+  <section id="tab-dividends" class="tab-panel">
+    <div class="card">
+      <h2>新增 / 編輯配息事件 <span id="divModeBadge"></span></h2>
+      <form id="divForm" class="form-grid" onsubmit="saveDividend(event)">
+        <input type="hidden" id="dId">
+        <label class="field">代號<input id="dTicker" required placeholder="DEMO1"></label>
+        <label class="field">名稱<input id="dName" required placeholder="標的名稱"></label>
+        <label class="field">除息日<input id="dExDate" type="date" required></label>
+        <label class="field">領息日<input id="dPayDate" type="date" required></label>
+        <label class="field">每股配息<input id="dPerShare" type="number" step="0.0001" min="0" required></label>
+        <label class="field">股數<input id="dShares" type="number" step="1" min="0" required></label>
+        <label class="field">實際入帳（選填）<input id="dActual" type="number" step="1" min="0" placeholder="未填預設預估"></label>
+        <label class="field">再投入標記
+          <select id="dReinvest">
+            <option value="false">否</option>
+            <option value="true">是</option>
+          </select>
+        </label>
+        <label class="field" style="grid-column:1 / -1;">備註<input id="dNote" placeholder="可輸入備註（支援逗號與引號）"></label>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" type="submit">儲存事件</button>
+          <button class="btn btn-secondary" type="button" onclick="resetDivForm()">清除</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>配息紀錄清單（依領息月份分組）</h2>
+      <div class="toolbar">
+        <input id="divSearch" placeholder="搜尋代號、名稱或備註" oninput="renderDividends()" style="min-width:200px;">
+        <select id="divStatusFilter" onchange="renderDividends()">
+          <option value="all">全部狀態</option>
+          <option value="待除息">待除息</option>
+          <option value="待入帳">待入帳</option>
+          <option value="已入帳">已入帳</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="exportDividendsCsv()">匯出配息 CSV（UTF-8 BOM）</button>
+      </div>
+      <div id="divListContainer"></div>
+    </div>
+  </section>
+
+  <section id="tab-calendar" class="tab-panel">
+    <div class="card">
+      <h2>事件行事曆 <span class="badge badge-demo">含虛構範例事件</span></h2>
+      <div class="toolbar">
+        <span class="cal-dot ev-ex">除息日</span>
+        <span class="cal-dot ev-pay">領息日</span>
+        <span class="cal-dot ev-rev">月營收公布</span>
+        <span class="cal-dot ev-news">重大訊息</span>
+      </div>
+      <div class="calendar-header">
+        <button class="btn btn-secondary btn-sm" type="button" onclick="changeCalMonth(-1)">◀ 上個月</button>
+        <strong id="calMonthLabel"></strong>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="changeCalMonth(1)">下個月 ▶</button>
+      </div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+    </div>
+    <div class="card">
+      <h2 id="calSelectedTitle">當日事件清單</h2>
+      <div id="calSelectedList"></div>
+    </div>
+  </section>
+
+  <section id="tab-alerts" class="tab-panel">
+    <div class="card">
+      <h2>新增自訂提醒條件</h2>
+      <div class="notice notice-info">本模組僅陳述設定條件是否觸發，不提供買進或賣出建議。價格檢查使用虛構範例價格模擬。</div>
+      <form id="alertForm" class="form-grid" onsubmit="saveAlertRule(event)">
+        <label class="field">標的代號
+          <select id="aTicker">
+            <option value="DEMO1">DEMO1（範例價格 42.5）</option>
+            <option value="DEMO2">DEMO2（範例價格 118.0）</option>
+            <option value="DEMO3">DEMO3（範例價格 63.2）</option>
+          </select>
+        </label>
+        <label class="field">條件類型
+          <select id="aType">
+            <option value="price_above">價格高於自訂值</option>
+            <option value="price_below">價格低於自訂值</option>
+            <option value="pct_move">單日漲跌幅達自訂 %</option>
+            <option value="ex_div_days">除息日前 N 天</option>
+          </select>
+        </label>
+        <label class="field">門檻數值<input id="aThreshold" type="number" step="0.1" required placeholder="例如 40 或 3 或 7"></label>
+        <button class="btn" type="submit">新增提醒條件</button>
+      </form>
+      <div style="margin-top:12px;">
+        <button class="btn btn-secondary btn-sm" type="button" onclick="runAlertSimulation()">立即執行範例模擬檢查</button>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>已設定提醒條件</h2>
+        <div id="alertRulesList"></div>
+      </div>
+      <div class="card">
+        <h2>提醒收件匣 / 觸發歷史</h2>
+        <div id="alertInboxList"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-rebalance" class="tab-panel">
+    <div class="card">
+      <h2>再平衡試算 <span class="badge badge-demo">純算術・非投資建議</span></h2>
+      <p class="muted">依據目前檢視模式的持股（或範例持股）市值計算偏離百分比與需增減金額，未考慮手續費與交易稅。</p>
+      <div id="rebalanceWarning"></div>
+      <div class="table-wrap" id="rebalanceTableWrap"></div>
+      <div class="toolbar" style="margin-top:12px;">
+        <button class="btn btn-secondary btn-sm" type="button" onclick="resetRebalanceTargets()">重設為平均配置</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-valuation" class="tab-panel">
+    <div class="card">
+      <h2>估值河流圖（示範） <span class="badge badge-demo">虛構範例數據・非估值結論</span></h2>
+      <div class="toolbar">
+        <label class="field" style="flex-direction:row;align-items:center;gap:8px;">
+          選擇示範標的：
+          <select id="valTicker" onchange="renderValuation()">
+            <option value="DEMO1">DEMO1（示範本益比）</option>
+            <option value="DEMO2">DEMO2（示範本益比）</option>
+            <option value="DEMO3">DEMO3（示範本益比）</option>
+          </select>
+        </label>
+      </div>
+      <div id="valuationChart"></div>
+      <p class="muted" id="valuationCaption"></p>
+    </div>
+  </section>
+
+  <section id="tab-notes" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>自選分組與筆記 <span class="badge badge-demo">範例標的</span></h2>
+        <form class="toolbar" onsubmit="addGroup(event)">
+          <input id="newGroupName" placeholder="新分組名稱，例如：觀察中" required>
+          <button class="btn btn-sm" type="submit">新增分組</button>
+        </form>
+        <div id="groupsList"></div>
+      </div>
+      <div class="card">
+        <h2>我的檢查清單</h2>
+        <form class="toolbar" onsubmit="addChecklistItem(event)">
+          <input id="newCheckText" placeholder="新增檢查項目..." required style="flex:1;">
+          <button class="btn btn-sm" type="submit">新增</button>
+        </form>
+        <div id="checklistContainer"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-export" class="tab-panel">
+    <div class="card">
+      <h2>報表匯出與備份還原</h2>
+      <div class="toolbar">
+        <button class="btn" type="button" onclick="exportDividendsCsv()">匯出配息紀錄 CSV</button>
+        <button class="btn" type="button" onclick="exportHoldingsCsv()">匯出持股與配置 CSV</button>
+        <button class="btn btn-secondary" type="button" onclick="exportAllJson()">下載全部資料 JSON 備份</button>
+      </div>
+      <h3>JSON 備份還原</h3>
+      <p class="muted">選擇先前匯出的 JSON 備份檔以還原所有真實紀錄、提醒條件、再平衡目標、分組筆記與檢查清單（不會覆蓋系統範例常數）。</p>
+      <div class="toolbar">
+        <input type="file" id="jsonRestoreInput" accept=".json,application/json">
+        <button class="btn btn-secondary btn-sm" type="button" onclick="restoreFromJson()">執行還原</button>
+      </div>
+      <div id="restoreStatus"></div>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
