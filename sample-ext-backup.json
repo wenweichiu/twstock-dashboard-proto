@@ -1,0 +1,28 @@
+﻿{
+  "version": 1,
+  "exportedAt": "2026-12-20T00:00:00.000Z",
+  "disclaimer": "僅供個人紀錄與客觀試算，非投資建議。",
+  "constituents": [
+    { "etf": "DEMO1", "holding": "DEMO2", "weightPct": 35.0 },
+    { "etf": "DEMO1", "holding": "DEMO3", "weightPct": 15.0 }
+  ],
+  "benchmark": {
+    "label": "DEMO_BENCH",
+    "startDate": "2026-11-02",
+    "endDate": "2026-12-18",
+    "startClose": 100.0,
+    "endClose": 104.5
+  },
+  "closeSeries": [
+    { "date": "2026-12-16", "close": 102.1 },
+    { "date": "2026-12-17", "close": 103.0 },
+    { "date": "2026-12-18", "close": 104.5 }
+  ],
+  "historySeries": [
+    { "date": "2026-12-14", "close": 100.0 },
+    { "date": "2026-12-15", "close": 101.2 },
+    { "date": "2026-12-16", "close": 102.1 },
+    { "date": "2026-12-17", "close": 103.0 },
+    { "date": "2026-12-18", "close": 104.5 }
+  ]
+}
