@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
@@ -320,6 +320,20 @@
 <script src="csv-importer.js"></script>
 <script src="cashflow-ledger.js"></script>
 <script src="sync-share.js"></script>
+  <script src="./edge-client.js"></script>
+<!-- edge-client-hook -->
+<script>
+window.runObjectiveAnalysis = async function (series, threshold = 25) {
+  const res = await window.TwStockEdgeClient.analyze({ series, threshold });
+  const badge = document.getElementById("edge-status-badge");
+  if (badge) {
+    badge.textContent = res.fallback
+      ? "計算模式：本機備援（" + res.reason + "）"
+      : "計算模式：Cloudflare Edge Worker";
+  }
+  return res;
+};
+</script>
 </body>
 </html>
 
