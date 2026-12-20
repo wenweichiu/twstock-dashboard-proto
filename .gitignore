@@ -1,0 +1,8 @@
+# Local workspace & temp artifacts
+*.bak
+*.ps1
+dividend-tracker/
+
+# Ignore edge-worker except DEPLOY.md
+edge-worker/*
+!edge-worker/DEPLOY.md
