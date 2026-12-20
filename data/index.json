@@ -1,0 +1,8 @@
+﻿{
+  "updatedAt": "2026-12-20",
+  "disclaimer": "僅供客觀歷史收盤序列與功能測試，非投資建議。",
+  "symbols": [
+    { "code": "DEMO1", "name": "DEMO1 模擬大盤型", "file": "./data/prices/DEMO1.json" },
+    { "code": "DEMO2", "name": "DEMO2 模擬高息型", "file": "./data/prices/DEMO2.json" }
+  ]
+}

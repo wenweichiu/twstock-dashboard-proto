@@ -279,7 +279,49 @@
   </div>
 </section>
 <script src="history-analysis.js"></script>
-<section id="analysis-advisor-section" style="margin:16px 0;padding:16px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;"><h2 style="margin:0 0 8px;font-size:1.1rem;color:#0f172a;">客觀分析與檢核建議</h2><div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;"><label style="font-size:0.82rem;color:#334155;">集中度警示門檻 (%) <input id="adv-conc-threshold" type="number" min="5" max="100" step="5" value="25" style="width:68px;"></label><button id="adv-refresh-btn" type="button">重新檢核</button></div><div id="adv-summary-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;"></div><div id="adv-findings-list" style="display:flex;flex-direction:column;gap:8px;"></div></section><script src="analysis-advisor.js"></script></body>
+<section id="analysis-advisor-section" style="margin:16px 0;padding:16px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;"><h2 style="margin:0 0 8px;font-size:1.1rem;color:#0f172a;">客觀分析與檢核建議</h2><div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;"><label style="font-size:0.82rem;color:#334155;">集中度警示門檻 (%) <input id="adv-conc-threshold" type="number" min="5" max="100" step="5" value="25" style="width:68px;"></label><button id="adv-refresh-btn" type="button">重新檢核</button></div><div id="adv-summary-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;"></div><div id="adv-findings-list" style="display:flex;flex-direction:column;gap:8px;"></div></section><script src="analysis-advisor.js"></script><section id="ext-upgrades-section" style="margin:16px 0;padding:16px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;">
+  <h2 style="margin:0 0 12px;font-size:1.1rem;color:#0f172a;">進階擴充工具（靜態資料／貼上匯入／現金流／同步碼）</h2>
+
+  <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;">
+    <div style="font-size:0.9rem;font-weight:700;margin-bottom:6px;">1. 內建靜態歷史收盤庫</div>
+    <select id="mkt-symbol-select" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;"></select>
+    <button id="mkt-load-btn" type="button" style="padding:5px 10px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;">載入標的</button>
+    <span id="mkt-load-status" style="margin-left:8px;font-size:0.8rem;color:#64748b;"></span>
+  </div>
+
+  <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;">
+    <div style="font-size:0.9rem;font-weight:700;margin-bottom:6px;">2. CSV / Excel 貼上快速匯入（自動去重合併）</div>
+    <textarea id="imp-paste-area" rows="3" placeholder="2026-12-19,106.2" style="width:100%;max-width:520px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;display:block;margin-bottom:6px;"></textarea>
+    <button id="imp-apply-btn" type="button" style="padding:5px 10px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;">解析並合併</button>
+    <span id="imp-status" style="margin-left:8px;font-size:0.8rem;color:#64748b;"></span>
+  </div>
+
+  <div style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;">
+    <div style="font-size:0.9rem;font-weight:700;margin-bottom:6px;">3. 輕量月度現金流與可投入資金池</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:0.82rem;">
+      <label>月淨收入 <input id="cf-income" type="number" style="width:90px;"></label>
+      <label>必要支出 <input id="cf-fixed" type="number" style="width:90px;"></label>
+      <label>變動支出 <input id="cf-variable" type="number" style="width:90px;"></label>
+      <label>當月股息 <input id="cf-dividend" type="number" style="width:90px;"></label>
+      <label>緊急預備金 <input id="cf-emergency" type="number" style="width:100px;"></label>
+    </div>
+    <div id="cf-result" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;font-size:0.85rem;"></div>
+  </div>
+
+  <div>
+    <div style="font-size:0.9rem;font-weight:700;margin-bottom:6px;">4. 跨裝置同步碼（L1 免帳密 Base64 匯出／還原）</div>
+    <textarea id="sync-code-box" rows="2" placeholder="產生或貼上同步碼" style="width:100%;max-width:520px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;display:block;margin-bottom:6px;"></textarea>
+    <button id="sync-export-btn" type="button" style="padding:5px 10px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;">產生同步碼</button>
+    <button id="sync-import-btn" type="button" style="padding:5px 10px;background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;cursor:pointer;">貼上並還原</button>
+    <span id="sync-status" style="margin-left:8px;font-size:0.8rem;color:#64748b;"></span>
+  </div>
+</section>
+<script src="market-data-loader.js"></script>
+<script src="csv-importer.js"></script>
+<script src="cashflow-ledger.js"></script>
+<script src="sync-share.js"></script>
+</body>
 </html>
+
 
 
