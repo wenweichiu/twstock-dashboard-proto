@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>熱搜雷達 TrendRadar｜網路熱門議題蒐集與分類</title>
+    <!-- 引入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- 引入 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Font Awesome 6 圖示庫 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- 引入 Chart.js 用於數據視覺化 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Tailwind 自訂設定 -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 自訂捲軸與細部動畫 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        /* 隱藏分類列在手機版橫向捲動時的捲軸 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Toast 進場動畫 */
+        @keyframes slideInUp {
+            from {
+                transform: translateY(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        .toast-animate {
+            animation: slideInUp 0.3s ease-out forwards;
+        }
+        /* 卡片 hover 微幅上浮 */
+        .topic-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .topic-card:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
+
+    <!-- 頁首導覽列 -->
+    <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                
+                <!-- Logo 與標題 -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3 cursor-pointer" onclick="resetFilters()">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+                            <i class="fa-solid fa-radar text-lg animate-pulse"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+                                熱搜雷達
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">TrendRadar</span>
+                            </h1>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">即時網路熱門議題蒐集與智慧分類儀表板</p>
+                        </div>
+                    </div>
+
+                    <!-- 手機版深淺色切換按鈕 -->
+                    <button id="themeToggleMobile" onclick="toggleTheme()" class="md:hidden p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition" aria-label="切換深淺色模式">
+                        <i class="fa-solid fa-moon dark:hidden"></i>
+                        <i class="fa-solid fa-sun hidden dark:inline text-amber-400"></i>
+                    </button>
+                </div>
+
+                <!-- 搜尋框與操作按鈕群 -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 md:max-w-2xl md:justify-end">
+                    <!-- 關鍵字搜尋 -->
+                    <div class="relative flex-1 sm:max-w-xs">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input 
+                            type="text" 
+                            id="searchInput" 
+                            placeholder="搜尋議題、來源或標籤..." 
+                            class="w-full pl-9 pr-8 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+                            oninput="handleSearch(this.value)"
+                        >
+                        <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                            <i class="fa-solid fa-xmark text-xs"></i>
+                        </button>
+                    </div>
+
+                    <!-- 按鈕群組 -->
+                    <div class="flex items-center gap-2">
+                        <button 
+                            onclick="simulateLiveUpdate()" 
+                            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2 text-sm font-medium rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800 dark:hover:bg-emerald-900/60 transition cursor-pointer"
+                            title="模擬網路即時抓取新資料或更新熱度"
+                        >
+                            <i class="fa-solid fa-rotate text-xs" id="syncIcon"></i>
+                            <span>模擬即時更新</span>
+                        </button>
+                        <button 
+                            onclick="openAddModal()" 
+                            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2 text-sm font-medium rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm shadow-indigo-500/30 transition cursor-pointer"
+                        >
+                            <i class="fa-solid fa-plus text-xs"></i>
+                            <span>新增議題</span>
+                        </button>
+                        <button 
+                            id="themeToggleDesktop" 
+                            onclick="toggleTheme()" 
+                            class="hidden md:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer" 
+                            aria-label="切換深淺色模式"
+                            title="切換深色/淺色模式"
+                        >
+                            <i class="fa-solid fa-moon dark:hidden"></i>
+                            <i class="fa-solid fa-sun hidden dark:inline text-amber-400"></i>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 統計摘要區與視覺化圖表 -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- 左側 KPI 數據卡片 (佔 7 欄) -->
+            <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <!-- 總議題數 -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-medium text-slate-500 dark:text-slate-400">蒐集總議題數</span>
+                        <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                            <i class="fa-solid fa-layer-group"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="text-3xl font-bold text-slate-900 dark:text-white" id="statTotalTopics">0</div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1">
+                            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                            涵蓋 6 大主要分類
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 最高熱度分類 -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-medium text-slate-500 dark:text-slate-400">最高熱度分類</span>
+                        <div class="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                            <i class="fa-solid fa-fire-flame-curved"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white truncate" id="statTopCategory">-</div>
+                        <p class="text-xs text-rose-500 dark:text-rose-400 mt-1 font-medium" id="statTopCategoryHeat">總熱度指數: 0</p>
+                    </div>
+                </div>
+
+                <!-- 今日新增數 -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-medium text-slate-500 dark:text-slate-400">今日新增 / 收藏</span>
+                        <div class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                            <i class="fa-solid fa-bolt"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex items-baseline gap-2">
+                            <span class="text-3xl font-bold text-slate-900 dark:text-white" id="statTodayNew">0</span>
+                            <span class="text-sm text-slate-400">/ <span id="statBookmarkedCount" class="text-amber-500 font-semibold">0</span> 收藏</span>
+                        </div>
+                        <p class="text-xs text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
+                            <i class="fa-solid fa-arrow-trend-up"></i>
+                            即時監測進行中
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側視覺化圖表卡片 (佔 5 欄) -->
+            <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">各分類議題佔比</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">點擊圖例可切換顯示</p>
+                    </div>
+                    <div class="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs">
+                        <button onclick="switchChartType('doughnut')" id="btnChartDoughnut" class="px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm font-medium transition">環形圖</button>
+                        <button onclick="switchChartType('bar')" id="btnChartBar" class="px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">長條圖</button>
+                    </div>
+                </div>
+                <div class="relative h-36 w-full flex items-center justify-center">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- 分類標籤篩選列與排序工具列 -->
+        <section class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <!-- 可橫向捲動的分類標籤 -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0" id="categoryTabs">
+                <!-- 由 JavaScript 動態生成 -->
+            </div>
+
+            <!-- 排序下拉選單 -->
+            <div class="flex items-center justify-between md:justify-end gap-2 shrink-0 border-t md:border-t-0 pt-2 md:pt-0 border-slate-100 dark:border-slate-800">
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-arrow-down-wide-short"></i> 排序：
+                </span>
+                <select 
+                    id="sortSelect" 
+                    onchange="handleSort(this.value)" 
+                    class="text-sm font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                >
+                    <option value="heat">熱度指數（高到低）</option>
+                    <option value="latest">最新發布</option>
+                    <option value="bookmarked">已收藏優先</option>
+                </select>
+            </div>
+        </section>
+
+        <!-- 結果資訊列 -->
+        <div class="flex items-center justify-between px-1">
+            <p class="text-sm text-slate-500 dark:text-slate-400">
+                目前顯示 <span id="showingCount" class="font-semibold text-slate-900 dark:text-white">0</span> 筆議題
+                <span id="activeFilterLabel" class="ml-1 text-indigo-600 dark:text-indigo-400 font-medium"></span>
+            </p>
+            <p class="text-xs text-slate-400 dark:text-slate-500">
+                最後更新：<span id="lastUpdatedTime">剛剛</span>
+            </p>
+        </div>
+
+        <!-- 議題卡片網格列表 -->
+        <section id="topicsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            <!-- 卡片由 JavaScript 動態渲染 -->
+        </section>
+
+        <!-- 空狀態提示 -->
+        <div id="emptyState" class="hidden flex-col items-center justify-center py-16 px-4 text-center bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700">
+            <div class="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 text-2xl mb-4">
+                <i class="fa-regular fa-face-frown-open"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-white">找不到符合條件的議題</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm">請嘗試更換其他搜尋關鍵字、切換分類標籤，或是手動新增一筆熱門議題。</p>
+            <button onclick="resetFilters()" class="mt-4 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition">
+                重設篩選條件
+            </button>
+        </div>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 mt-12 py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <p>© 2026 熱搜雷達 TrendRadar. 展示用繁體中文網路議題分類儀表板。</p>
+            <p>資料來源為內建模擬數據，僅供介面互動體驗。</p>
+        </div>
+    </footer>
+
+    <!-- Modal 1: 查看議題詳情彈跳視窗 -->
+    <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onclick="closeModalOnBackdrop(event, 'detailModal')">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden transform transition-all">
+            <div class="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-2" id="detailModalBadges"></div>
+                <button onclick="closeDetailModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                <h2 id="detailTitle" class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-snug"></h2>
+                
+                <!-- 熱度與時間資訊條 -->
+                <div class="flex flex-wrap items-center gap-4 text-sm bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                    <div class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-fire text-rose-500"></i>
+                        <span class="text-slate-500 dark:text-slate-400">熱度指數：</span>
+                        <span id="detailHeat" class="font-bold text-slate-900 dark:text-white"></span>
+                    </div>
+                    <div id="detailTrend"></div>
+                    <div class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                        <i class="fa-regular fa-clock"></i>
+                        <span id="detailTime"></span>
+                    </div>
+                </div>
+
+                <!-- 完整摘要 -->
+                <div>
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">議題摘要與重點</h4>
+                    <p id="detailSummary" class="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed"></p>
+                </div>
+
+                <!-- 標籤群 -->
+                <div>
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">相關關鍵字</h4>
+                    <div id="detailTags" class="flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+            <div class="p-4 sm:px-6 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                <button id="detailBookmarkBtn" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border transition cursor-pointer">
+                    <i class="fa-regular fa-bookmark"></i> <span>加入收藏</span>
+                </button>
+                <div class="flex items-center gap-2">
+                    <button onclick="copyTopicLink()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600 transition cursor-pointer">
+                        <i class="fa-regular fa-copy"></i> <span>複製標題</span>
+                    </button>
+                    <button onclick="closeDetailModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition cursor-pointer">
+                        關閉
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: 新增議題彈跳視窗 -->
+    <div id="addModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onclick="closeModalOnBackdrop(event, 'addModal')">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-indigo-500"></i> 新增熱門議題
+                </h3>
+                <button onclick="closeAddModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="addTopicForm" onsubmit="submitNewTopic(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">議題標題 <span class="text-rose-500">*</span></label>
+                    <input type="text" id="newTitle" required placeholder="例如：台灣半導體新廠宣佈擴編計畫" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">議題分類</label>
+                        <select id="newCategory" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="科技">科技</option>
+                            <option value="財經">財經</option>
+                            <option value="社會/政治">社會/政治</option>
+                            <option value="娛樂">娛樂</option>
+                            <option value="生活">生活</option>
+                            <option value="國際">國際</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">來源平台</label>
+                        <select id="newSource" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="PTT">PTT</option>
+                            <option value="Dcard">Dcard</option>
+                            <option value="Threads">Threads</option>
+                            <option value="Google Trends">Google Trends</option>
+                            <option value="新聞媒體">新聞媒體</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">簡短摘要 <span class="text-rose-500">*</span></label>
+                    <textarea id="newSummary" required rows="3" placeholder="簡要描述此議題的起因、討論焦點與影響..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                            熱度指數：<span id="heatRangeValue" class="text-indigo-600 dark:text-indigo-400 font-bold">85</span>
+                        </label>
+                        <input type="range" id="newHeat" min="10" max="100" value="85" oninput="document.getElementById('heatRangeValue').textContent = this.value" class="w-full accent-indigo-600">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">標籤（逗號分隔）</label>
+                        <input type="text" id="newTags" placeholder="例如：AI, 半導體, 投資" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeAddModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                        取消
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm shadow-indigo-500/30 transition cursor-pointer">
+                        新增至列表
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast 提示訊息容器 -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- JavaScript 邏輯 -->
+    <script>
+        // 分類設定與對應顏色樣式
+        const CATEGORIES = ['全部', '科技', '財經', '社會/政治', '娛樂', '生活', '國際'];
+        
+        const CATEGORY_STYLES = {
+            '科技': {
+                badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+                color: '#3b82f6'
+            },
+            '財經': {
+                badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                color: '#10b981'
+            },
+            '社會/政治': {
+                badge: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+                color: '#f43f5e'
+            },
+            '娛樂': {
+                badge: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 border-purple-200 dark:border-purple-800',
+                color: '#a855f7'
+            },
+            '生活': {
+                badge: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                color: '#f59e0b'
+            },
+            '國際': {
+                badge: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800',
+                color: '#06b6d4'
+            }
+        };
+
+        // 來源平台圖示對應
+        const SOURCE_ICONS = {
+            'PTT': 'fa-solid fa-terminal',
+            'Dcard': 'fa-solid fa-comment-dots',
+            'Threads': 'fa-brands fa-threads',
+            'Google Trends': 'fa-solid fa-arrow-trend-up',
+            '新聞媒體': 'fa-regular fa-newspaper'
+        };
+
+        // 內建 15 筆繁體中文模擬熱門議題資料
+        let topics = [
+            {
+                id: 1,
+                title: '新一代邊緣運算 AI 晶片發表，能耗降低 40% 引爆討論',
+                category: '科技',
+                source: '新聞媒體',
+                summary: '全球晶片巨頭今日發表全新架構處理器，主打本地端大型語言模型推論效能提升兩倍，且大幅降低散熱需求，預計明年初搭載於多款旗艦筆電與智慧型手機。',
+                heat: 98,
+                trend: 'viral', // viral: 爆紅, up: 上升中, stable: 穩定
+                timeAgo: '15 分鐘前',
+                timestamp: Date.now() - 15 * 60 * 1000,
+                isToday: true,
+                tags: ['AI晶片', '邊緣運算', '硬體發表'],
+                bookmarked: true
+            },
+            {
+                id: 2,
+                title: '台股加權指數盤中突破新高，權值股與綠能族群強勢領漲',
+                category: '財經',
+                source: 'Google Trends',
+                summary: '受惠於國際科技股大漲與年底作帳行情啟動，台股今日開高走高，成交量放大至 4,800 億元以上，分析師提醒投資人留意高檔震盪與外資籌碼變化。',
+                heat: 95,
+                trend: 'viral',
+                timeAgo: '32 分鐘前',
+                timestamp: Date.now() - 32 * 60 * 1000,
+                isToday: true,
+                tags: ['台股', 'ETF', '權值股'],
+                bookmarked: false
+            },
+            {
+                id: 3,
+                title: '大巨蛋跨年演唱會票務系統二度塞爆，網友哀號求加場',
+                category: '娛樂',
+                source: 'Threads',
+                summary: '知名樂團宣佈舉辦跨年專場演唱會，開賣瞬間湧入超過 30 萬人同時搶票，多數粉絲反映轉圈圈半小時後已完售，社群平台掀起黃牛檢舉與加場連署熱潮。',
+                heat: 93,
+                trend: 'up',
+                timeAgo: '1 小時前',
+                timestamp: Date.now() - 60 * 60 * 1000,
+                isToday: true,
+                tags: ['演唱會', '大巨蛋', '跨年'],
+                bookmarked: true
+            },
+            {
+                id: 4,
+                title: '強烈大陸冷氣團南下！北部低溫下探 11 度，高山有望迎初雪',
+                category: '生活',
+                source: 'Google Trends',
+                summary: '氣象署發布低溫特報，這波冷空氣將持續影響至週二清晨，水氣配合下 3,000 公尺以上高山有降雪機率。醫師也提醒長者與心血管疾病患者注意保暖。',
+                heat: 89,
+                trend: 'up',
+                timeAgo: '1 小時前',
+                timestamp: Date.now() - 75 * 60 * 1000,
+                isToday: true,
+                tags: ['天氣', '冷氣團', '追雪'],
+                bookmarked: false
+            },
+            {
+                id: 5,
+                title: '立法院三讀通過「AI 發展與應用管理條例」，確立隱私與版權原則',
+                category: '社會/政治',
+                source: '新聞媒體',
+                summary: '歷經多次朝野協商，新法規正式明定生成式 AI 訓練資料的透明度要求，並設立新創沙盒機制，平衡產業創新發展與民眾個資保護。',
+                heat: 87,
+                trend: 'up',
+                timeAgo: '2 小時前',
+                timestamp: Date.now() - 120 * 60 * 1000,
+                isToday: true,
+                tags: ['AI專法', '立法院', '政策'],
+                bookmarked: false
+            },
+            {
+                id: 6,
+                title: '超商聯名冬季限定「焙茶生乳捲」開賣，Dcard 網友實測評價兩極',
+                category: '生活',
+                source: 'Dcard',
+                summary: '年末甜點聯名大戰開打，有網友大讚茶香濃郁不甜膩，但也有不少人認為售價偏高且份量縮水，引發美食版熱烈蓋樓討論。',
+                heat: 82,
+                trend: 'up',
+                timeAgo: '2 小時前',
+                timestamp: Date.now() - 140 * 60 * 1000,
+                isToday: true,
+                tags: ['超商美食', '甜點', '開箱'],
+                bookmarked: false
+            },
+            {
+                id: 7,
+                title: '歐洲央行釋出明年上半年降息訊號，歐元匯率應聲走弱',
+                category: '國際',
+                source: '新聞媒體',
+                summary: '隨著歐元區通膨數據連續三個月低於預期，官員表示將適度調整緊縮貨幣政策以刺激經濟復甦，市場預期明年第一季末有機會啟動首次降息。',
+                heat: 79,
+                trend: 'stable',
+                timeAgo: '3 小時前',
+                timestamp: Date.now() - 180 * 60 * 1000,
+                isToday: true,
+                tags: ['歐洲央行', '降息', '總體經濟'],
+                bookmarked: false
+            },
+            {
+                id: 8,
+                title: '職場年輕人流行「微退休」？請長假充電再回歸引發 PTT 熱議',
+                category: '生活',
+                source: 'PTT',
+                summary: '原 PO 分享身邊不少 30 歲左右的朋友選擇在工作五年後離職休息半年，有人支持趁年輕看世界，也有人擔憂履歷空窗期會影響後續薪資談判。',
+                heat: 84,
+                trend: 'viral',
+                timeAgo: '3 小時前',
+                timestamp: Date.now() - 200 * 60 * 1000,
+                isToday: true,
+                tags: ['職場', '微退休', '人生規劃'],
+                bookmarked: false
+            },
+            {
+                id: 9,
+                title: '開源瀏覽器引擎推出重大安全性更新，修補多項零時差漏洞',
+                category: '科技',
+                source: 'PTT',
+                summary: '資安研究團隊通報高風險記憶體溢位漏洞，建議所有桌面與行動裝置用戶立即更新至最新版本，避免惡意網頁執行遠端程式碼攻擊。',
+                heat: 74,
+                trend: 'stable',
+                timeAgo: '4 小時前',
+                timestamp: Date.now() - 240 * 60 * 1000,
+                isToday: true,
+                tags: ['資安', '漏洞修補', '軟體更新'],
+                bookmarked: false
+            },
+            {
+                id: 10,
+                title: '國產獨立遊戲上架 Steam 24 小時突破五萬套銷量，獲「極度好評」',
+                category: '娛樂',
+                source: 'Dcard',
+                summary: '由台灣四人小團隊歷時三年開發的像素風敘事冒險遊戲，憑藉細膩的在地文化彩蛋與動人配樂，成功打進國際暢銷榜前十名。',
+                heat: 88,
+                trend: 'up',
+                timeAgo: '5 小時前',
+                timestamp: Date.now() - 300 * 60 * 1000,
+                isToday: true,
+                tags: ['獨立遊戲', 'Steam', '台灣之光'],
+                bookmarked: true
+            },
+            {
+                id: 11,
+                title: '日本新旅遊退稅制度預計明年上路：改採「先付後退」機場辦理',
+                category: '國際',
+                source: 'Threads',
+                summary: '為防止免稅商品在境內轉賣，日本政府拍板未來外國旅客購物需先支付含稅價，待離境時確認商品攜出再退還消費稅，引發哈日族關注排隊時間。',
+                heat: 91,
+                trend: 'viral',
+                timeAgo: '5 小時前',
+                timestamp: Date.now() - 320 * 60 * 1000,
+                isToday: true,
+                tags: ['日本旅遊', '退稅', '觀光'],
+                bookmarked: false
+            },
+            {
+                id: 12,
+                title: '高股息 ETF 配息率回歸常態，存股族討論是否該轉進市值型標的',
+                category: '財經',
+                source: 'PTT',
+                summary: '多檔熱門季配與月配型 ETF 最新公告配息金額小幅縮水，引起股版對於「領息 vs 資本利得」的長期投資策略大辯論。',
+                heat: 80,
+                trend: 'stable',
+                timeAgo: '6 小時前',
+                timestamp: Date.now() - 360 * 60 * 1000,
+                isToday: true,
+                tags: ['高股息', '存股', '理財'],
+                bookmarked: false
+            },
+            {
+                id: 13,
+                title: '都會區共享電動輔助自行車站點擴增，通勤族實測省下三成時間',
+                category: '社會/政治',
+                source: '新聞媒體',
+                summary: '交通局宣布新增 120 處微笑電輔車租賃站，並與 TPASS 通勤月票整合優惠，期盼進一步降低尖峰時段市區汽機車壅塞問題。',
+                heat: 68,
+                trend: 'stable',
+                timeAgo: '8 小時前',
+                timestamp: Date.now() - 480 * 60 * 1000,
+                isToday: false,
+                tags: ['交通', 'TPASS', '綠色運輸'],
+                bookmarked: false
+            },
+            {
+                id: 14,
+                title: '太空望遠鏡觀測到距地球 130 億光年的古老星系，挑戰現有演化理論',
+                category: '國際',
+                source: 'Google Trends',
+                summary: '國際天文團隊最新研究顯示，該星系在宇宙大爆炸後僅數億年便已形成大量恆星，比過去科學家推測的速度快上許多。',
+                heat: 76,
+                trend: 'up',
+                timeAgo: '10 小時前',
+                timestamp: Date.now() - 600 * 60 * 1000,
+                isToday: false,
+                tags: ['天文', '太空探索', '科學'],
+                bookmarked: false
+            },
+            {
+                id: 15,
+                title: '年底影展必看片單出爐！多部亞洲新銳導演作品引發搶票熱潮',
+                category: '娛樂',
+                source: 'Threads',
+                summary: '今年壓軸電影節公布完整片單，包含榮獲國際三大影展獎項的多部藝術電影與修復經典，影迷紛紛在社群分享排片攻略。',
+                heat: 71,
+                trend: 'stable',
+                timeAgo: '12 小時前',
+                timestamp: Date.now() - 720 * 60 * 1000,
+                isToday: false,
+                tags: ['電影', '影展', '藝文'],
+                bookmarked: false
+            }
+        ];
+
+        // 模擬即時更新用的備用話題庫
+        const SIMULATED_NEW_TOPICS = [
+            {
+                title: '電動車充電樁統一規格新制明年試行，車主大讚免帶轉接頭',
+                category: '科技',
+                source: 'Threads',
+                summary: '經濟部與主要充電營運商達成共識，未來新建公有停車場將優先採用統一介面，提升跨品牌充電便利性與安全性。',
+                heat: 92,
+                trend: 'viral',
+                tags: ['電動車', '充電樁', '綠能']
+            },
+            {
+                title: '歲末年終「斷捨離」熱潮，二手拍賣平台成交量月增 45%',
+                category: '生活',
+                source: 'Dcard',
+                summary: '不少上班族趁年底大掃除出清閒置衣物與 3C 產品，不僅整理出居住空間，還能賺取額外年終紅包錢。',
+                heat: 77,
+                trend: 'up',
+                tags: ['斷捨離', '二手交易', '省錢']
+            },
+            {
+                title: '央行宣布維持利率不變，房市管制措施持續觀察市場降溫效果',
+                category: '財經',
+                source: '新聞媒體',
+                summary: '理監事會議決議利率連凍，並重申將持續關注不動產放款集中度，確保金融體系穩健運作。',
+                heat: 94,
+                trend: 'viral',
+                tags: ['央行', '利率', '房市']
+            }
+        ];
+
+        // 應用程式狀態
+        let currentCategory = '全部';
+        let currentSearch = '';
+        let currentSort = 'heat';
+        let currentChartType = 'doughnut';
+        let categoryChartInstance = null;
+        let activeDetailTopicId = null;
+
+        // 初始化頁面
+        window.onload = function() {
+            initTheme();
+            renderAll();
+        };
+
+        // 深淺色模式初始化與切換
+        function initTheme() {
+            const savedTheme = localStorage.getItem('trendradar_theme');
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle('dark');
+            localStorage.setItem('trendradar_theme', isDark ? 'dark' : 'light');
+            // 重新繪製圖表以適應深淺色文字
+            renderChart();
+            showToast(isDark ? '已切換至深色模式' : '已切換至淺色模式', 'info');
+        }
+
+        // 核心統一渲染函式
+        function renderAll() {
+            renderCategoryTabs();
+            renderStats();
+            renderChart();
+            renderTopics();
+        }
+
+        // 1. 渲染分類篩選標籤與數量
+        function renderCategoryTabs() {
+            const container = document.getElementById('categoryTabs');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const count = cat === '全部' 
+                    ? topics.length 
+                    : topics.filter(t => t.category === cat).length;
+                const isActive = currentCategory === cat;
+                
+                const activeClasses = isActive
+                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/30 border-indigo-600'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700';
+
+                const badgeClasses = isActive
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-200/80 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
+
+                return `
+                    <button 
+                        onclick="selectCategory('${cat}')"
+                        class="shrink-0 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-sm font-medium border transition cursor-pointer ${activeClasses}"
+                    >
+                        <span>${cat}</span>
+                        <span class="text-xs px-1.5 py-0.5 rounded-full font-semibold ${badgeClasses}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // 2. 計算並渲染頂部 KPI 統計
+        function renderStats() {
+            document.getElementById('statTotalTopics').textContent = topics.length;
+            
+            const todayNew = topics.filter(t => t.isToday).length;
+            document.getElementById('statTodayNew').textContent = todayNew;
+
+            const bookmarked = topics.filter(t => t.bookmarked).length;
+            document.getElementById('statBookmarkedCount').textContent = bookmarked;
+
+            // 找出總熱度最高的分類
+            const heatByCat = {};
+            topics.forEach(t => {
+                heatByCat[t.category] = (heatByCat[t.category] || 0) + t.heat;
+            });
+
+            let topCat = '-';
+            let maxHeat = 0;
+            Object.entries(heatByCat).forEach(([cat, total]) => {
+                if (total > maxHeat) {
+                    maxHeat = total;
+                    topCat = cat;
+                }
+            });
+
+            document.getElementById('statTopCategory').textContent = topCat;
+            document.getElementById('statTopCategoryHeat').textContent = `總熱度指數: ${maxHeat}`;
+        }
+
+        // 3. 繪製 Chart.js 視覺化圖表
+        function renderChart() {
+            const ctx = document.getElementById('categoryChart').getContext('2d');
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#cbd5e1' : '#475569';
+            const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.2)';
+
+            const labels = CATEGORIES.filter(c => c !== '全部');
+            const data = labels.map(cat => topics.filter(t => t.category === cat).length);
+            const colors = labels.map(cat => CATEGORY_STYLES[cat]?.color || '#64748b');
+
+            if (categoryChartInstance) {
+                categoryChartInstance.destroy();
+            }
+
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    tooltip: {
+                        backgroundColor: isDark ? '#1e293b' : '#0f172a',
+                        padding: 10,
+                        cornerRadius: 8,
+                        callbacks: {
+                            label: (context) => {
+                                const total = topics.length || 1;
+                                const val = context.raw;
+                                const pct = Math.round((val / total) * 100);
+                                return ` ${context.label}: ${val} 筆 (${pct}%)`;
+                            }
+                        }
+                    }
+                }
+            };
+
+            if (currentChartType === 'doughnut') {
+                categoryChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels,
+                        datasets: [{
+                            data,
+                            backgroundColor: colors,
+                            borderWidth: 2,
+                            borderColor: isDark ? '#0f172a' : '#ffffff',
+                            hoverOffset: 6
+                        }]
+                    },
+                    options: {
+                        ...commonOptions,
+                        cutout: '62%',
+                        plugins: {
+                            ...commonOptions.plugins,
+                            legend: {
+                                position: 'right',
+                                labels: {
+                                    color: textColor,
+                                    boxWidth: 10,
+                                    boxHeight: 10,
+                                    usePointStyle: true,
+                                    font: { size: 11, family: '"Noto Sans TC", sans-serif' }
+                                }
+                            }
+                        }
+                    }
+                });
+            } else {
+                categoryChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: '議題數量',
+                            data,
+                            backgroundColor: colors,
+                            borderRadius: 6,
+                            maxBarThickness: 28
+                        }]
+                    },
+                    options: {
+                        ...commonOptions,
+                        plugins: {
+                            ...commonOptions.plugins,
+                            legend: { display: false }
+                        },
+                        scales: {
+                            x: {
+                                ticks: { color: textColor, font: { size: 11 } },
+                                grid: { display: false }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                ticks: { color: textColor, stepSize: 1, font: { size: 10 } },
+                                grid: { color: gridColor }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function switchChartType(type) {
+            currentChartType = type;
+            const btnDoughnut = document.getElementById('btnChartDoughnut');
+            const btnBar = document.getElementById('btnChartBar');
+            
+            const activeClass = ['bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm', 'font-medium'];
+            const inactiveClass = ['text-slate-500', 'dark:text-slate-400'];
+
+            if (type === 'doughnut') {
+                btnDoughnut.classList.add(...activeClass);
+                btnDoughnut.classList.remove(...inactiveClass);
+                btnBar.classList.remove(...activeClass);
+                btnBar.classList.add(...inactiveClass);
+            } else {
+                btnBar.classList.add(...activeClass);
+                btnBar.classList.remove(...inactiveClass);
+                btnDoughnut.classList.remove(...activeClass);
+                btnDoughnut.classList.add(...inactiveClass);
+            }
+            renderChart();
+        }
+
+        // 4. 取得篩選與排序後的議題列表
+        function getFilteredTopics() {
+            let list = topics.filter(item => {
+                const matchCat = currentCategory === '全部' || item.category === currentCategory;
+                const q = currentSearch.trim().toLowerCase();
+                const matchSearch = !q || 
+                    item.title.toLowerCase().includes(q) ||
+                    item.summary.toLowerCase().includes(q) ||
+                    item.source.toLowerCase().includes(q) ||
+                    item.tags.some(tag => tag.toLowerCase().includes(q));
+                return matchCat && matchSearch;
+            });
+
+            if (currentSort === 'heat') {
+                list.sort((a, b) => b.heat - a.heat);
+            } else if (currentSort === 'latest') {
+                list.sort((a, b) => b.timestamp - a.timestamp);
+            } else if (currentSort === 'bookmarked') {
+                list.sort((a, b) => (b.bookmarked === a.bookmarked) ? b.heat - a.heat : (b.bookmarked ? 1 : -1));
+            }
+            return list;
+        }
+
+        // 趨勢徽章 HTML
+        function getTrendBadge(trend) {
+            if (trend === 'viral') {
+                return `<span class="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 px-2 py-0.5 rounded-full"><i class="fa-solid fa-fire"></i> 爆紅</span>`;
+            } else if (trend === 'up') {
+                return `<span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full"><i class="fa-solid fa-arrow-trend-up"></i> 上升中</span>`;
+            }
+            return `<span class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full"><i class="fa-solid fa-minus"></i> 穩定</span>`;
+        }
+
+        // 5. 渲染議題卡片列表
+        function renderTopics() {
+            const grid = document.getElementById('topicsGrid');
+            const emptyState = document.getElementById('emptyState');
+            const filtered = getFilteredTopics();
+
+            document.getElementById('showingCount').textContent = filtered.length;
+            const filterLabel = document.getElementById('activeFilterLabel');
+            if (currentCategory !== '全部' || currentSearch) {
+                filterLabel.textContent = `（篩選中：${currentCategory}${currentSearch ? ` / "${currentSearch}"` : ''}）`;
+            } else {
+                filterLabel.textContent = '';
+            }
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                grid.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            grid.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            grid.innerHTML = filtered.map(topic => {
+                const catStyle = CATEGORY_STYLES[topic.category]?.badge || 'bg-slate-100 text-slate-700 border-slate-200';
+                const sourceIcon = SOURCE_ICONS[topic.source] || 'fa-solid fa-globe';
+                const bookmarkIcon = topic.bookmarked ? 'fa-solid fa-bookmark text-amber-500' : 'fa-regular fa-bookmark text-slate-400 hover:text-amber-500';
+                
+                return `
+                    <article class="topic-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700/70 p-5 flex flex-col justify-between h-full">
+                        <div>
+                            <!-- 卡片頂部：分類、來源與收藏按鈕 -->
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-lg border ${catStyle}">${topic.category}</span>
+                                    <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                        <i class="${sourceIcon} text-[10px]"></i>
+                                        ${topic.source}
+                                    </span>
+                                </div>
+                                <button 
+                                    onclick="toggleBookmark(${topic.id})" 
+                                    class="p-1.5 -mt-1 -mr-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                                    title="${topic.bookmarked ? '取消收藏' : '加入收藏'}"
+                                >
+                                    <i class="${bookmarkIcon} text-base"></i>
+                                </button>
+                            </div>
+
+                            <!-- 標題與摘要 -->
+                            <h3 
+                                onclick="openDetailModal(${topic.id})" 
+                                class="text-base font-bold text-slate-900 dark:text-white leading-snug mb-2 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition line-clamp-2"
+                            >
+                                ${topic.title}
+                            </h3>
+                            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3 mb-4">
+                                ${topic.summary}
+                            </p>
+                        </div>
+
+                        <!-- 卡片底部：標籤、熱度、時間與操作 -->
+                        <div class="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <!-- Hashtags -->
+                            <div class="flex flex-wrap gap-1.5">
+                                ${topic.tags.map(tag => `
+                                    <span onclick="quickSearchTag('${tag}')" class="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/80 hover:text-indigo-600 dark:hover:text-indigo-400 px-2 py-0.5 rounded-md cursor-pointer transition">#${tag}</span>
+                                `).join('')}
+                            </div>
+
+                            <!-- 熱度指數與時間 -->
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex items-center gap-1 text-sm font-bold text-slate-900 dark:text-white" title="熱度指數">
+                                        <span class="w-2 h-2 rounded-full ${topic.heat >= 90 ? 'bg-rose-500 animate-pulse' : 'bg-indigo-500'}"></span>
+                                        ${topic.heat}
+                                    </div>
+                                    ${getTrendBadge(topic.trend)}
+                                </div>
+                                <span class="text-xs text-slate-400 dark:text-slate-500">
+                                    <i class="fa-regular fa-clock mr-1"></i>${topic.timeAgo}
+                                </span>
+                            </div>
+
+                            <button 
+                                onclick="openDetailModal(${topic.id})" 
+                                class="w-full py-2 rounded-xl text-xs font-semibold bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-600 dark:bg-slate-800 dark:hover:bg-indigo-950/60 dark:text-slate-300 dark:hover:text-indigo-300 border border-slate-200/80 dark:border-slate-700/80 transition cursor-pointer"
+                            >
+                                查看詳情 <i class="fa-solid fa-chevron-right ml-1 text-[10px]"></i>
+                            </button>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // 篩選、搜尋與排序事件處理
+        function selectCategory(cat) {
+            currentCategory = cat;
+            renderCategoryTabs();
+            renderTopics();
+        }
+
+        function handleSearch(val) {
+            currentSearch = val;
+            document.getElementById('clearSearchBtn').classList.toggle('hidden', !val);
+            renderTopics();
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            handleSearch('');
+        }
+
+        function quickSearchTag(tag) {
+            document.getElementById('searchInput').value = tag;
+            handleSearch(tag);
+            showToast(`已搜尋標籤「#${tag}」`, 'info');
+        }
+
+        function handleSort(val) {
+            currentSort = val;
+            renderTopics();
+        }
+
+        function resetFilters() {
+            currentCategory = '全部';
+            currentSort = 'heat';
+            document.getElementById('sortSelect').value = 'heat';
+            clearSearch();
+            renderAll();
+        }
+
+        // 收藏切換
+        function toggleBookmark(id) {
+            const topic = topics.find(t => t.id === id);
+            if (!topic) return;
+            topic.bookmarked = !topic.bookmarked;
+            renderStats();
+            renderTopics();
+            if (activeDetailTopicId === id) {
+                updateDetailBookmarkButton(topic);
+            }
+            showToast(topic.bookmarked ? '已加入收藏書籤' : '已取消收藏', topic.bookmarked ? 'success' : 'info');
+        }
+
+        // 模擬即時更新功能
+        function simulateLiveUpdate() {
+            const syncIcon = document.getElementById('syncIcon');
+            syncIcon.classList.add('fa-spin');
+
+            setTimeout(() => {
+                syncIcon.classList.remove('fa-spin');
+                const action = Math.random();
+
+                if (action > 0.45 && SIMULATED_NEW_TOPICS.length > 0) {
+                    // 新增一筆模擬議題
+                    const sample = SIMULATED_NEW_TOPICS.shift();
+                    const newTopic = {
+                        id: Date.now(),
+                        ...sample,
+                        timeAgo: '剛剛',
+                        timestamp: Date.now(),
+                        isToday: true,
+                        bookmarked: false
+                    };
+                    topics.unshift(newTopic);
+                    showToast(`即時抓到新議題：${newTopic.title.slice(0, 16)}...`, 'success');
+                } else {
+                    // 隨機更新現有議題熱度
+                    const idx = Math.floor(Math.random() * topics.length);
+                    const delta = Math.floor(Math.random() * 8) + 2;
+                    topics[idx].heat = Math.min(100, topics[idx].heat + delta);
+                    topics[idx].trend = topics[idx].heat >= 90 ? 'viral' : 'up';
+                    topics[idx].timeAgo = '剛剛更新';
+                    topics[idx].timestamp = Date.now();
+                    showToast(`熱度飆升！「${topics[idx].title.slice(0, 12)}...」+${delta}`, 'success');
+                }
+
+                const now = new Date();
+                const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+                document.getElementById('lastUpdatedTime').textContent = timeStr;
+                renderAll();
+            }, 600);
+        }
+
+        // 詳情 Modal 操作
+        function openDetailModal(id) {
+            const topic = topics.find(t => t.id === id);
+            if (!topic) return;
+            activeDetailTopicId = id;
+
+            const catStyle = CATEGORY_STYLES[topic.category]?.badge || 'bg-slate-100 text-slate-700';
+            const sourceIcon = SOURCE_ICONS[topic.source] || 'fa-solid fa-globe';
+
+            document.getElementById('detailModalBadges').innerHTML = `
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-lg border ${catStyle}">${topic.category}</span>
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    <i class="${sourceIcon}"></i> ${topic.source}
+                </span>
+            `;
+            document.getElementById('detailTitle').textContent = topic.title;
+            document.getElementById('detailHeat').textContent = `${topic.heat} / 100`;
+            document.getElementById('detailTrend').innerHTML = getTrendBadge(topic.trend);
+            document.getElementById('detailTime').textContent = topic.timeAgo;
+            document.getElementById('detailSummary').textContent = topic.summary;
+            document.getElementById('detailTags').innerHTML = topic.tags.map(tag => `
+                <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">#${tag}</span>
+            `).join('');
+
+            updateDetailBookmarkButton(topic);
+
+            const modal = document.getElementById('detailModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function updateDetailBookmarkButton(topic) {
+            const btn = document.getElementById('detailBookmarkBtn');
+            btn.onclick = () => toggleBookmark(topic.id);
+            if (topic.bookmarked) {
+                btn.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800 transition cursor-pointer';
+                btn.innerHTML = `<i class="fa-solid fa-bookmark"></i> <span>已收藏</span>`;
+            } else {
+                btn.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border bg-white text-slate-700 border-slate-300 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 transition cursor-pointer';
+                btn.innerHTML = `<i class="fa-regular fa-bookmark"></i> <span>加入收藏</span>`;
+            }
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('detailModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeDetailTopicId = null;
+        }
+
+        function copyTopicLink() {
+            const topic = topics.find(t => t.id === activeDetailTopicId);
+            if (!topic) return;
+            const textToCopy = `${topic.title}（來源：${topic.source}）`;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('已複製議題標題到剪貼簿', 'success');
+        }
+
+        // 新增議題 Modal 操作
+        function openAddModal() {
+            const modal = document.getElementById('addModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAddModal() {
+            const modal = document.getElementById('addModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('addTopicForm').reset();
+            document.getElementById('heatRangeValue').textContent = '85';
+        }
+
+        function closeModalOnBackdrop(event, modalId) {
+            if (event.target.id === modalId) {
+                if (modalId === 'detailModal') closeDetailModal();
+                if (modalId === 'addModal') closeAddModal();
+            }
+        }
+
+        function submitNewTopic(event) {
+            event.preventDefault();
+            const title = document.getElementById('newTitle').value.trim();
+            const category = document.getElementById('newCategory').value;
+            const source = document.getElementById('newSource').value;
+            const summary = document.getElementById('newSummary').value.trim();
+            const heat = parseInt(document.getElementById('newHeat').value, 10);
+            const rawTags = document.getElementById('newTags').value;
+
+            const tags = rawTags
+                .split(/[,，]/)
+                .map(s => s.trim())
+                .filter(Boolean);
+            if (tags.length === 0) tags.push(category);
+
+            const newTopic = {
+                id: Date.now(),
+                title,
+                category,
+                source,
+                summary,
+                heat,
+                trend: heat >= 90 ? 'viral' : (heat >= 70 ? 'up' : 'stable'),
+                timeAgo: '剛剛',
+                timestamp: Date.now(),
+                isToday: true,
+                tags,
+                bookmarked: false
+            };
+
+            topics.unshift(newTopic);
+            closeAddModal();
+            renderAll();
+            showToast('成功新增一筆熱門議題！', 'success');
+        }
+
+        // Toast 提示訊息
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const colorClass = type === 'success' 
+                ? 'bg-emerald-600 text-white' 
+                : 'bg-slate-800 dark:bg-slate-700 text-white';
+            const iconClass = type === 'success' 
+                ? 'fa-solid fa-circle-check' 
+                : 'fa-solid fa-circle-info';
+
+            toast.className = `toast-animate pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${colorClass}`;
+            toast.innerHTML = `<i class="${iconClass}"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
